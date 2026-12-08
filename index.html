@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control BLE Multidispositiu</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#121212">
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 15px; background: #121212; color: white; margin: 0; }
+    .card { background: #1e1e1e; padding: 20px; border-radius: 16px; display: inline-block; width: 95%; max-width: 450px; box-shadow: 0 6px 15px rgba(0,0,0,0.6); box-sizing: border-box; }
+    
+    button { font-size: 15px; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: all 0.2s ease; }
+    .btn-connect { background: #007bff; color: white; width: 100%; margin-bottom: 10px; font-size: 16px; }
+    .btn-reconnect { background: #20c997; color: #121212; width: 100%; margin-bottom: 12px; font-size: 14px; display: none; }
+    .btn-stop { background: #dc3545; color: white; width: 100%; margin-top: 15px; font-size: 18px; padding: 15px; }
+    .btn-random { background: #17a2b8; color: white; width: 100%; margin-top: 10px; font-size: 16px; }
+
+    .motion-box { margin-top: 12px; background: #2a2a2a; padding: 14px; border-radius: 12px; }
+    .motion-top-row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn-motion {
+      background: #6f42c1;
+      color: white;
+      font-size: 14px;
+      padding: 12px 14px;
+      white-space: nowrap;
+    }
+    .btn-motion.active {
+      background: #28a745 !important;
+      border: 2px solid #5cdb95;
+      box-shadow: 0 0 12px rgba(40, 167, 69, 0.7);
+    }
+    .sens-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0 4px;
+    }
+    .sens-label {
+      font-size: 12px;
+      color: #ddd;
+      margin-bottom: 4px;
+      text-align: center;
+    }
+    input[type=range].sens-slider {
+      margin: 6px 0 2px 0;
+      height: 12px;
+    }
+    input[type=range].sens-slider::-webkit-slider-thumb {
+      width: 28px;
+      height: 28px;
+      background: #9b6bff;
+    }
+    .motion-info { margin-top: 10px; font-size: 12px; color: #bbb; }
+    
+    .btn-random.active {
+      background: #117a8b;
+      box-shadow: 0 0 10px #17a2b8;
+      border: 2px solid #5bc0de;
+    }
+
+    .slider-container { margin: 20px 0; background: #2a2a2a; padding: 15px; border-radius: 12px; }
+    input[type=range] { 
+      -webkit-appearance: none; 
+      width: 100%; 
+      height: 12px; 
+      border-radius: 6px; 
+      background: #444; 
+      outline: none; 
+      margin: 15px 0 5px 0;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #28a745;
+      cursor: pointer;
+    }
+
+    .grid-patrons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .btn-patro { background: #333; color: #e0e0e0; border: 1px solid #444; position: relative; }
+    
+    .btn-patro.active {
+      background: #28a745 !important;
+      color: white !important;
+      border: 2px solid #5cdb95 !important;
+      box-shadow: 0 0 12px rgba(40, 167, 69, 0.8);
+      font-weight: bold;
+    }
+
+    .btn-patro.active::after {
+      content: "●";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 10px;
+      color: #ffffff;
+    }
+
+    #status { margin-top: 10px; padding: 10px; border-radius: 8px; background: #333; font-size: 13px; word-break: break-word; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Control Motor ESP32</h2>
+  <button class="btn-connect" onclick="connectarBLE()">1. Triar i Connectar Dispositiu</button>
+  <button class="btn-reconnect" id="btn-reconnect" onclick="connectarBLE()">↻ Tornar a connectar a <span id="last-device-name"></span></button>
+  
+  <div id="status">Estat: Desconnectat.</div>
+  
+  <div class="slider-container">
+    <label for="slider"><b>Velocitat Directa: <span id="val">128</span></b></label>
+    <input type="range" id="slider" min="0" max="255" value="128" oninput="actualitzarSlider(this.value)">
+  </div>
+
+  <h3>Patrons de Vibració</h3>
+  <div class="grid-patrons">
+    <button class="btn-patro" id="btn-P1" onclick="seleccionarPatro('P1', this)">1. Intensitat</button>
+    <button class="btn-patro" id="btn-P2" onclick="seleccionarPatro('P2', this)">2. Oh-Eh-Oh</button>
+    <button class="btn-patro" id="btn-P3" onclick="seleccionarPatro('P3', this)">3. Bzz-Bzz</button>
+    <button class="btn-patro" id="btn-P4" onclick="seleccionarPatro('P4', this)">4. Bzz Llarg</button>
+    <button class="btn-patro" id="btn-P5" onclick="seleccionarPatro('P5', this)">5. Pulsació</button>
+    <button class="btn-patro" id="btn-P6" onclick="seleccionarPatro('P6', this)">6. Fade Down</button>
+    <button class="btn-patro" id="btn-P7" onclick="seleccionarPatro('P7', this)">7. Fade Double</button>
+    <button class="btn-patro" id="btn-P8" onclick="seleccionarPatro('P8', this)">8. Up & Down</button>
+    <button class="btn-patro" id="btn-P9" onclick="seleccionarPatro('P9', this)">9. Pulse Up</button>
+  </div>
+
+  <div class="motion-box">
+    <div class="motion-top-row">
+      <button class="btn-motion" id="btn-motion" onclick="activarMoviment()">📱 Moviment</button>
+      <div class="sens-wrap">
+        <label for="sens-slider" class="sens-label">Sensibilitat: <b id="sens-val">8</b></label>
+        <input type="range" id="sens-slider" class="sens-slider" min="1" max="10" value="8" oninput="actualitzarSensibilitat(this.value)">
+      </div>
+    </div>
+    <div class="motion-info">Intensitat moviment: <span id="motion-val">0</span> / 255</div>
+  </div>
+
+  <button class="btn-random" id="btn-random" onclick="activarRandom()">🔀 Mode Aleatori</button>
+  <button class="btn-stop" onclick="pararTot()">⏹ PARAR MOTOR</button>
+</div>
+
+<script>
+  const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+  const CHARACTERISTIC_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+  const STORAGE_KEY_LAST_DEVICE = "ble_ultim_dispositiu";
+
+  let caracteristicaBLE;
+  let dispositiuActual;
+
+  // Estat del mode moviment
+  let modeMovimentActiu = false;
+  let darrerEnviamentMoviment = 0;
+  let darrerValorMoviment = -1;
+  let velocitatSuavitzada = 0;
+  let enviamentEnCurs = false;
+  let nivellSensibilitat = 8;
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js');
+  }
+
+  function actualitzarBotoUltimDispositiu(mostrarSiDesconnectat = true) {
+    const ultimNom = localStorage.getItem(STORAGE_KEY_LAST_DEVICE);
+    const btnReconnect = document.getElementById('btn-reconnect');
+    const spanNom = document.getElementById('last-device-name');
+
+    const estaConnectat = Boolean(dispositiuActual && dispositiuActual.gatt && dispositiuActual.gatt.connected && caracteristicaBLE);
+
+    if (ultimNom && mostrarSiDesconnectat && !estaConnectat) {
+      spanNom.innerText = ultimNom;
+      btnReconnect.style.display = 'block';
+    } else {
+      btnReconnect.style.display = 'none';
+    }
+  }
+
+  function mostrarEstat(text, esError = false) {
+    const el = document.getElementById('status');
+    el.innerText = text;
+    el.style.background = esError ? '#721c24' : '#155724';
+  }
+
+  function netejarSeleccioVisual() {
+    const botons = document.querySelectorAll('.btn-patro');
+    botons.forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-random').classList.remove('active');
+    document.getElementById('btn-motion').classList.remove('active');
+  }
+
+  function aturarListenerMoviment() {
+    if (modeMovimentActiu) {
+      window.removeEventListener('devicemotion', processarMoviment);
+      modeMovimentActiu = false;
+    }
+    darrerValorMoviment = -1;
+    velocitatSuavitzada = 0;
+    document.getElementById('btn-motion').classList.remove('active');
+    document.getElementById('motion-val').innerText = '0';
+  }
+
+  function actualitzarSensibilitat(val) {
+    nivellSensibilitat = parseInt(val, 10);
+    document.getElementById('sens-val').innerText = nivellSensibilitat;
+  }
+
+  async function connectarBLE() {
+    if (!navigator.bluetooth) {
+      mostrarEstat("ERROR: El teu navegador no suporta Web Bluetooth o falten permissos HTTPS.", true);
+      return;
+    }
+
+    try {
+      if (dispositiuActual && dispositiuActual.gatt.connected) {
+        dispositiuActual.gatt.disconnect();
+      }
+
+      mostrarEstat("Cercant mòduls disponibles...");
+      
+      const device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE_UUID] }]
+      });
+
+      dispositiuActual = device;
+      const nomDispositiu = device.name || "Mòdul sense nom";
+      localStorage.setItem(STORAGE_KEY_LAST_DEVICE, nomDispositiu);
+
+      mostrarEstat("Connectant a '" + nomDispositiu + "'...");
+      
+      device.addEventListener('gattserverdisconnected', () => {
+        aturarListenerMoviment();
+        mostrarEstat("Desconnectat de '" + nomDispositiu + "'", true);
+        netejarSeleccioVisual();
+        caracteristicaBLE = null;
+        actualitzarBotoUltimDispositiu(true);
+      });
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      caracteristicaBLE = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+      aturarListenerMoviment();
+      netejarSeleccioVisual();
+      actualitzarBotoUltimDispositiu(false);
+      mostrarEstat("CONNECTAT A: " + nomDispositiu);
+    } catch (error) {
+      actualitzarBotoUltimDispositiu(true);
+      mostrarEstat("Error o cancel·lat: " + error.message, true);
+    }
+  }
+
+  // En encendre la pantalla o tornar a l'app, comprova si la connexió s'ha perdut
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      const estaConnectat = Boolean(dispositiuActual && dispositiuActual.gatt && dispositiuActual.gatt.connected && caracteristicaBLE);
+      if (!estaConnectat) {
+        aturarListenerMoviment();
+        netejarSeleccioVisual();
+        caracteristicaBLE = null;
+        const ultimNom = localStorage.getItem(STORAGE_KEY_LAST_DEVICE);
+        if (ultimNom) {
+          mostrarEstat("Pantalla reactivada: cal tornar a connectar a '" + ultimNom + "'.", true);
+        }
+        actualitzarBotoUltimDispositiu(true);
+      }
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    actualitzarBotoUltimDispositiu(true);
+  });
+
+  async function enviarComanda(valor, silenciosSiNoConnectat = false) {
+    if (!caracteristicaBLE) {
+      if (!silenciosSiNoConnectat) {
+        mostrarEstat("Primer tria un dispositiu amb el botó blau", true);
+      }
+      return;
+    }
+    if (enviamentEnCurs) return;
+
+    enviamentEnCurs = true;
+    try {
+      const encoder = new TextEncoder();
+      await caracteristicaBLE.writeValue(encoder.encode(valor.toString()));
+    } catch (error) {
+      mostrarEstat("Error enviant dades: " + error.message, true);
+    } finally {
+      enviamentEnCurs = false;
+    }
+  }
+
+  function seleccionarPatro(codiPatro, botoElement) {
+    aturarListenerMoviment();
+    netejarSeleccioVisual();
+    botoElement.classList.add('active');
+    enviarComanda(codiPatro);
+  }
+
+  function activarRandom() {
+    aturarListenerMoviment();
+    netejarSeleccioVisual();
+    document.getElementById('btn-random').classList.add('active');
+    enviarComanda('RANDOM');
+  }
+
+  function pararTot() {
+    aturarListenerMoviment();
+    netejarSeleccioVisual();
+    enviarComanda('STOP');
+  }
+
+  function actualitzarSlider(val) {
+    aturarListenerMoviment();
+    document.getElementById('val').innerText = val;
+    netejarSeleccioVisual();
+    enviarComanda(val);
+  }
+
+  async function activarMoviment() {
+    if (!caracteristicaBLE) {
+      mostrarEstat("Primer tria un dispositiu amb el botó blau", true);
+      return;
+    }
+
+    if (typeof DeviceMotionEvent === 'undefined') {
+      mostrarEstat("Aquest dispositiu o navegador no admet sensors de moviment.", true);
+      return;
+    }
+
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      try {
+        const perm = await DeviceMotionEvent.requestPermission();
+        if (perm !== 'granted') {
+          mostrarEstat("Permís de moviment denegat.", true);
+          return;
+        }
+      } catch (err) {
+        mostrarEstat("No s'ha pogut obtenir el permís de moviment: " + err.message, true);
+        return;
+      }
+    }
+
+    netejarSeleccioVisual();
+    aturarListenerMoviment();
+    modeMovimentActiu = true;
+    document.getElementById('btn-motion').classList.add('active');
+    window.addEventListener('devicemotion', processarMoviment, { passive: true });
+    mostrarEstat("MODE MOVIMENT ACTIU: mou el telèfon per regular el motor");
+  }
+
+  function processarMoviment(event) {
+    if (!modeMovimentActiu || !caracteristicaBLE) return;
+
+    const ara = Date.now();
+    if (ara - darrerEnviamentMoviment < 90) return;
+
+    let ax = 0, ay = 0, az = 0;
+    let magnitud = 0;
+
+    if (event.acceleration && (event.acceleration.x !== null || event.acceleration.y !== null || event.acceleration.z !== null)) {
+      ax = event.acceleration.x || 0;
+      ay = event.acceleration.y || 0;
+      az = event.acceleration.z || 0;
+      magnitud = Math.sqrt(ax * ax + ay * ay + az * az);
+    } else if (event.accelerationIncludingGravity) {
+      ax = event.accelerationIncludingGravity.x || 0;
+      ay = event.accelerationIncludingGravity.y || 0;
+      az = event.accelerationIncludingGravity.z || 0;
+      magnitud = Math.abs(Math.sqrt(ax * ax + ay * ay + az * az) - 9.81);
+    }
+
+    const llindarRepòs = 0.5;
+    const movimentNet = Math.max(0, magnitud - llindarRepòs);
+
+    const divisorSensibilitat = 2.5 * nivellSensibilitat;
+    const objectiuPWM = Math.min(255, Math.round((movimentNet / divisorSensibilitat) * 255));
+
+    velocitatSuavitzada = Math.round(velocitatSuavitzada * 0.45 + objectiuPWM * 0.55);
+
+    document.getElementById('motion-val').innerText = velocitatSuavitzada;
+
+    if (Math.abs(velocitatSuavitzada - darrerValorMoviment) >= 3 || (velocitatSuavitzada === 0 && darrerValorMoviment !== 0)) {
+      darrerEnviamentMoviment = ara;
+      darrerValorMoviment = velocitatSuavitzada;
+      enviarComanda(velocitatSuavitzada, true);
+    }
+  }
+</script>
+
+</body>
+</html>
