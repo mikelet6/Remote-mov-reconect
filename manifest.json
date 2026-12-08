@@ -1,6 +1,6 @@
 {
   "name": "Control Motor ESP32 BLE",
-  "short_name": "Motor BLE",
+  "short_name": "Motor BSR",
   "description": "Controlador Bluetooth per a motors i patrons de vibració ESP32-C3",
   "start_url": "./index.html",
   "display": "standalone",
